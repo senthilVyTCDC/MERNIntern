@@ -1,0 +1,16 @@
+[{
+  "_id": {
+    "$oid": "6924dde551694fad9bd282e4"
+  },
+  "user": {
+    "$oid": "6742ac5f1b2e4d9baf23cd9a"
+  },
+  "type": "img",
+  "caption": "Enjoying the sunset!",
+  "createdAt": {
+    "$date": "2025-11-24T22:36:21.324Z"
+  },
+  "expiresAt": {
+    "$date": "2025-11-25T22:36:21.324Z"
+  }
+}]

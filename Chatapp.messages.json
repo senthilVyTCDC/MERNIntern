@@ -1,0 +1,19 @@
+[{
+  "_id": {
+    "$oid": "69255dba40e22f080fcf4aca"
+  },
+  "user": {
+    "$oid": "6924db00e544c4606fb36e1c"
+  },
+  "chatId": {
+    "$oid": "6924dcf0738afd9edfbb701a"
+  },
+  "messageContent": "Hey, how are you?",
+  "attachment": {
+    "type": "img",
+    "url": "/mnt/data/1cd885b7-0495-4de4-9701-8d4c957b107e.png"
+  },
+  "timestamps": {
+    "$date": "2025-11-24T22:34:14.079Z"
+  }
+}]

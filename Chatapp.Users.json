@@ -1,0 +1,13 @@
+[{
+  "_id": {
+    "$oid": "6924db00e544c4606fb36e1c"
+  },
+  "username": "Gehesh",
+  "email": "Gehesh@example.com",
+  "password": "1234",
+  "avatar": "https://example.com/profile.jpg",
+  "bio": "Hello! I love chatting.",
+  "lastSeen": {
+    "$date": "2025-11-24T22:24:00.180Z"
+  }
+}]

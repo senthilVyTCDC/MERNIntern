@@ -1,0 +1,12 @@
+[{
+  "_id": {
+    "$oid": "6924db00e544c4606fb36e1c"
+  },
+  "filename": "1cd885b7-0495-4de4-9701-8d4c957b107e.png",
+  "mimeType": "image/png",
+  "size": 12345,
+  "uploader": {
+    "$oid": "6924db00e544c4606fb36e1c"
+  },
+  "url": "/mnt/data/1cd885b7-0495-4de4-9701-8d4c957b107e.png"
+}]
