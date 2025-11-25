@@ -1,0 +1,20 @@
+[{
+  "_id": {
+    "$oid": "6924dcf0738afd9edfbb701a"
+  },
+  "groupName": "Friends Forever",
+  "users": [
+    {
+      "$oid": "6742ac5f1b2e4d9baf23cd9a"
+    },
+    {
+      "$oid": "6742ac8f8c2e4d9baf23cd9b"
+    },
+    {
+      "$oid": "6742ac9f8c2e4d9baf23cd9c"
+    }
+  ],
+  "admin": {
+    "$oid": "6742ac5f1b2e4d9baf23cd9a"
+  }
+}]
