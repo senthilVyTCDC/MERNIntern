@@ -1,7 +1,16 @@
 const API_BASE = "/api";
 
+export function getAuthToken(): string | null {
+  return localStorage.getItem("token");
+}
+
+export function getAuthHeader(): HeadersInit {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem("token");
+  const token = getAuthToken();
   return token
     ? {
         Authorization: `Bearer ${token}`,

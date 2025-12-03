@@ -135,7 +135,7 @@ export function ChatList({ selectedChatId, onSelectChat, onNewChat }: ChatListPr
               {searchQuery ? "No chats found" : "No conversations yet"}
             </p>
             {!searchQuery && (
-              <Button variant="link" className="mt-2" onClick={onNewChat} data-testid="button-start-chat">
+              <Button variant="ghost" className="mt-2" onClick={onNewChat} data-testid="button-start-chat">
                 Start a new chat
               </Button>
             )}

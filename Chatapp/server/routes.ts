@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import bcrypt from "bcryptjs";
 import path from "path";
 import express from "express";
-import { User, Chat, Message } from "./models";
+import { User, Chat, Message, Flare } from "./models";
 import { authMiddleware, generateToken, AuthRequest } from "./middleware/auth";
 import { upload, getFileType } from "./upload";
 import { initializeSocket } from "./socket";
@@ -13,6 +13,7 @@ import {
   updateProfileSchema,
   createChatSchema,
   sendMessageSchema,
+  createFlareSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -529,6 +530,187 @@ export async function registerRoutes(
         res.json({ success: true, message: "Message deleted" });
       } catch (error) {
         console.error("Delete message error:", error);
+        res.status(500).json({ success: false, message: "Server error" });
+      }
+    }
+  );
+
+  app.post(
+    "/api/flares",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const validation = createFlareSchema.safeParse(req.body);
+        if (!validation.success) {
+          res.status(400).json({
+            success: false,
+            message: validation.error.errors[0].message,
+          });
+          return;
+        }
+
+        const { content, mediaType, backgroundColor, textColor } = validation.data;
+
+        const flare = await Flare.create({
+          user: req.user?._id,
+          content,
+          mediaType,
+          backgroundColor,
+          textColor,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        });
+
+        const populatedFlare = await Flare.findById(flare._id)
+          .populate("user", "username avatar")
+          .lean();
+
+        res.status(201).json({ success: true, flare: populatedFlare });
+      } catch (error) {
+        console.error("Create flare error:", error);
+        res.status(500).json({ success: false, message: "Server error" });
+      }
+    }
+  );
+
+  app.post(
+    "/api/flares/upload",
+    authMiddleware,
+    upload.single("media"),
+    async (req: AuthRequest, res: Response) => {
+      try {
+        if (!req.file) {
+          res.status(400).json({ success: false, message: "No file uploaded" });
+          return;
+        }
+
+        const mediaUrl = `/uploads/${req.file.filename}`;
+        const mediaType = req.file.mimetype.startsWith("image/") ? "image" : "video";
+
+        const flare = await Flare.create({
+          user: req.user?._id,
+          content: req.body.content || "",
+          mediaType,
+          mediaUrl,
+          backgroundColor: req.body.backgroundColor || "#6366f1",
+          textColor: req.body.textColor || "#ffffff",
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        });
+
+        const populatedFlare = await Flare.findById(flare._id)
+          .populate("user", "username avatar")
+          .lean();
+
+        res.status(201).json({ success: true, flare: populatedFlare });
+      } catch (error) {
+        console.error("Upload flare error:", error);
+        res.status(500).json({ success: false, message: "Server error" });
+      }
+    }
+  );
+
+  app.get(
+    "/api/flares",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userChats = await Chat.find({ members: req.user?._id }).select("members");
+        const contactIds = new Set<string>();
+        
+        userChats.forEach((chat) => {
+          chat.members.forEach((memberId) => {
+            if (memberId.toString() !== req.user?._id.toString()) {
+              contactIds.add(memberId.toString());
+            }
+          });
+        });
+
+        contactIds.add(req.user?._id.toString() as string);
+
+        const flares = await Flare.find({
+          user: { $in: Array.from(contactIds) },
+          expiresAt: { $gt: new Date() },
+        })
+          .populate("user", "username avatar")
+          .sort({ createdAt: -1 })
+          .lean();
+
+        const groupedFlares = flares.reduce((acc: any, flare: any) => {
+          const odId = flare.user._id.toString();
+          if (!acc[odId]) {
+            acc[odId] = {
+              user: flare.user,
+              flares: [],
+              hasUnviewed: false,
+            };
+          }
+          acc[odId].flares.push(flare);
+          const viewedByArray = flare.viewedBy || [];
+          if (!viewedByArray.some((id: any) => id.toString() === req.user?._id.toString())) {
+            acc[odId].hasUnviewed = true;
+          }
+          return acc;
+        }, {});
+
+        const sortedGroups = Object.values(groupedFlares).sort((a: any, b: any) => {
+          if (a.user._id.toString() === req.user?._id.toString()) return -1;
+          if (b.user._id.toString() === req.user?._id.toString()) return 1;
+          if (a.hasUnviewed && !b.hasUnviewed) return -1;
+          if (!a.hasUnviewed && b.hasUnviewed) return 1;
+          return new Date(b.flares[0].createdAt).getTime() - new Date(a.flares[0].createdAt).getTime();
+        });
+
+        res.json({ success: true, flareGroups: sortedGroups });
+      } catch (error) {
+        console.error("Get flares error:", error);
+        res.status(500).json({ success: false, message: "Server error" });
+      }
+    }
+  );
+
+  app.post(
+    "/api/flares/:id/view",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const { id } = req.params;
+
+        await Flare.findByIdAndUpdate(id, {
+          $addToSet: { viewedBy: req.user?._id },
+        });
+
+        res.json({ success: true });
+      } catch (error) {
+        console.error("View flare error:", error);
+        res.status(500).json({ success: false, message: "Server error" });
+      }
+    }
+  );
+
+  app.delete(
+    "/api/flares/:id",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const { id } = req.params;
+
+        const flare = await Flare.findOne({
+          _id: id,
+          user: req.user?._id,
+        });
+
+        if (!flare) {
+          res.status(404).json({
+            success: false,
+            message: "Flare not found or not authorized",
+          });
+          return;
+        }
+
+        await Flare.findByIdAndDelete(id);
+
+        res.json({ success: true, message: "Flare deleted" });
+      } catch (error) {
+        console.error("Delete flare error:", error);
         res.status(500).json({ success: false, message: "Server error" });
       }
     }

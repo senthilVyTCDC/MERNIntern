@@ -146,10 +146,32 @@ export function ChatWindow({ chat, onBack }: ChatWindowProps) {
           formData.append("messageContent", messageInput.trim());
         }
 
-        await uploadFile("/messages/upload", formData);
+        const response = await uploadFile("/messages/upload", formData);
         setMessageInput("");
         setSelectedFile(null);
-        queryClient.invalidateQueries({ queryKey: ["/api/messages", chat._id] });
+        
+        if (response.success && response.message) {
+          queryClient.setQueryData<any>(
+            ["/api/messages", chat._id],
+            (old: any) => {
+              if (!old) return { success: true, messages: [response.message] };
+              const exists = old.messages.some((m: Message) => m._id === response.message._id);
+              if (exists) return old;
+              return {
+                ...old,
+                messages: [...old.messages, response.message],
+              };
+            }
+          );
+          
+          setTimeout(() => {
+            scrollRef.current?.scrollTo({
+              top: scrollRef.current.scrollHeight,
+              behavior: "smooth",
+            });
+          }, 100);
+        }
+        
         queryClient.invalidateQueries({ queryKey: ["/api/chats"] });
       } catch (error: any) {
         toast({
@@ -165,12 +187,35 @@ export function ChatWindow({ chat, onBack }: ChatWindowProps) {
 
     setIsSending(true);
     try {
-      await apiRequest("POST", "/messages", {
+      const response = await apiRequest("POST", "/messages", {
         chatId: chat._id,
         messageContent: messageInput.trim(),
-      });
+      }) as { success: boolean; message: Message };
+      
       setMessageInput("");
-      queryClient.invalidateQueries({ queryKey: ["/api/messages", chat._id] });
+      
+      if (response.success && response.message) {
+        queryClient.setQueryData<any>(
+          ["/api/messages", chat._id],
+          (old: any) => {
+            if (!old) return { success: true, messages: [response.message] };
+            const exists = old.messages.some((m: Message) => m._id === response.message._id);
+            if (exists) return old;
+            return {
+              ...old,
+              messages: [...old.messages, response.message],
+            };
+          }
+        );
+        
+        setTimeout(() => {
+          scrollRef.current?.scrollTo({
+            top: scrollRef.current.scrollHeight,
+            behavior: "smooth",
+          });
+        }, 100);
+      }
+      
       queryClient.invalidateQueries({ queryKey: ["/api/chats"] });
     } catch (error: any) {
       toast({

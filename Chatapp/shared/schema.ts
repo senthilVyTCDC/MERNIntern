@@ -67,6 +67,27 @@ export const sendMessageSchema = z.object({
   messageContent: z.string().min(1, "Message cannot be empty"),
 });
 
+export const flareSchema = z.object({
+  _id: z.string(),
+  user: z.any(),
+  content: z.string().default(""),
+  mediaType: z.enum(["text", "image", "video"]).default("text"),
+  mediaUrl: z.string().optional(),
+  backgroundColor: z.string().default("#6366f1"),
+  textColor: z.string().default("#ffffff"),
+  viewedBy: z.array(z.string()).default([]),
+  expiresAt: z.string(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export const createFlareSchema = z.object({
+  content: z.string().default(""),
+  mediaType: z.enum(["text", "image", "video"]).default("text"),
+  backgroundColor: z.string().default("#6366f1"),
+  textColor: z.string().default("#ffffff"),
+});
+
 export type User = z.infer<typeof userSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -75,3 +96,5 @@ export type Chat = z.infer<typeof chatSchema>;
 export type CreateChat = z.infer<typeof createChatSchema>;
 export type Message = z.infer<typeof messageSchema>;
 export type SendMessage = z.infer<typeof sendMessageSchema>;
+export type Flare = z.infer<typeof flareSchema>;
+export type CreateFlare = z.infer<typeof createFlareSchema>;

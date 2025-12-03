@@ -4,12 +4,22 @@ import { useAuth } from "@/lib/auth";
 import { ChatList } from "@/components/chat-list";
 import { ChatWindow } from "@/components/chat-window";
 import { NewChatDialog } from "@/components/new-chat-dialog";
+import { FlareBar } from "@/components/flare-bar";
+import { FlareViewer } from "@/components/flare-viewer";
+import { CreateFlareDialog } from "@/components/create-flare-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { MessageCircle, User } from "lucide-react";
+import { MessageCircle, User, Flame } from "lucide-react";
 import { Link } from "wouter";
-import type { Chat } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import type { Chat, Flare, User as UserType } from "@shared/schema";
+
+interface FlareGroup {
+  user: UserType;
+  flares: Flare[];
+  hasUnviewed: boolean;
+}
 
 export default function Chats() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -17,6 +27,16 @@ export default function Chats() {
   const [selectedChat, setSelectedChat] = useState<Chat | null>(null);
   const [showNewChat, setShowNewChat] = useState(false);
   const [isMobileView, setIsMobileView] = useState(false);
+  const [showCreateFlare, setShowCreateFlare] = useState(false);
+  const [viewingFlareGroup, setViewingFlareGroup] = useState<FlareGroup | null>(null);
+
+  const { data: flaresData } = useQuery<{ success: boolean; flareGroups: FlareGroup[] }>({
+    queryKey: ["/api/flares"],
+    refetchInterval: 30000,
+    enabled: isAuthenticated,
+  });
+
+  const flareGroups = flaresData?.flareGroups || [];
 
   useEffect(() => {
     const checkMobile = () => {
@@ -68,6 +88,32 @@ export default function Chats() {
     setShowNewChat(false);
   }
 
+  function handleViewFlares(group: FlareGroup) {
+    setViewingFlareGroup(group);
+  }
+
+  function handleNextFlareGroup() {
+    if (!viewingFlareGroup) return;
+    const currentIndex = flareGroups.findIndex(
+      (g) => g.user._id === viewingFlareGroup.user._id
+    );
+    if (currentIndex < flareGroups.length - 1) {
+      setViewingFlareGroup(flareGroups[currentIndex + 1]);
+    } else {
+      setViewingFlareGroup(null);
+    }
+  }
+
+  function handlePrevFlareGroup() {
+    if (!viewingFlareGroup) return;
+    const currentIndex = flareGroups.findIndex(
+      (g) => g.user._id === viewingFlareGroup.user._id
+    );
+    if (currentIndex > 0) {
+      setViewingFlareGroup(flareGroups[currentIndex - 1]);
+    }
+  }
+
   const showChatList = !isMobileView || !selectedChat;
   const showChatWindow = !isMobileView || selectedChat;
 
@@ -100,13 +146,19 @@ export default function Chats() {
           <div
             className={`${
               isMobileView ? "w-full" : "w-80 border-r"
-            } shrink-0 overflow-hidden`}
+            } shrink-0 overflow-hidden flex flex-col`}
           >
-            <ChatList
-              selectedChatId={selectedChat?._id || null}
-              onSelectChat={handleSelectChat}
-              onNewChat={() => setShowNewChat(true)}
+            <FlareBar
+              onCreateFlare={() => setShowCreateFlare(true)}
+              onViewFlares={handleViewFlares}
             />
+            <div className="flex-1 overflow-hidden">
+              <ChatList
+                selectedChatId={selectedChat?._id || null}
+                onSelectChat={handleSelectChat}
+                onNewChat={() => setShowNewChat(true)}
+              />
+            </div>
           </div>
         )}
 
@@ -138,6 +190,21 @@ export default function Chats() {
         onOpenChange={setShowNewChat}
         onChatCreated={handleChatCreated}
       />
+
+      <CreateFlareDialog
+        open={showCreateFlare}
+        onOpenChange={setShowCreateFlare}
+      />
+
+      {viewingFlareGroup && (
+        <FlareViewer
+          group={viewingFlareGroup}
+          allGroups={flareGroups}
+          onClose={() => setViewingFlareGroup(null)}
+          onNextGroup={handleNextFlareGroup}
+          onPrevGroup={handlePrevFlareGroup}
+        />
+      )}
     </div>
   );
 }
