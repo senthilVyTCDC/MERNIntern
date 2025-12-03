@@ -1,0 +1,179 @@
+ally with `npm run dev` (root). **Important:** use CommonJS (require/module.exports), not ESM.
+
+**Local DB connection (use exactly):**
+MONGO_URI=mongodb://localhost:27017/Chatapp
+
+**Environment (.env.example):**
+MONGO_URI=mongodb://localhost:27017/Chatapp
+JWT_SECRET=your_strong_jwt_secret
+PORT=5000
+CLIENT_ORIGIN=http://localhost:3000
+
+---
+
+## Requirements & behavior
+- **Backend**: Node.js, Express, Mongoose, Multer, bcryptjs, jsonwebtoken, cors, socket.io.
+- **Frontend**: React (Create React App or Vite ok), axios, socket.io-client, react-router-dom. Minimal UI: Register, Login, Chat list, Chat window, Profile.
+- JWT-based auth; hashed passwords (bcryptjs); protected routes middleware.
+- Store file uploads in `server/uploads/` and serve them statically at `/uploads`.
+- Socket.IO server supporting: `setup`, `joinChat`, `typing`, `stopTyping`, `sendMessage`, `messageReceived`.
+- All server code uses `process.env.MONGO_URI` (do not hardcode anything).
+- Project must be runnable locally. Include clear README run/test steps.
+
+---
+
+## Project structure to generate
+/ (repo root)
+├─ server/
+│ ├─ server.js
+│ ├─ package.json
+│ ├─ .env.example
+│ ├─ routes/
+│ │ ├─ auth.js
+│ │ ├─ chat.js
+│ │ ├─ message.js
+│ │ └─ profile.js
+│ ├─ controllers/
+│ │ ├─ authCtrl.js
+│ │ ├─ chatCtrl.js
+│ │ ├─ messageCtrl.js
+│ │ └─ profileCtrl.js
+│ ├─ models/
+│ │ ├─ User.js
+│ │ ├─ Chat.js
+│ │ └─ Message.js
+│ ├─ middleware/
+│ │ └─ auth.js
+│ ├─ socket/
+│ │ └─ index.js
+│ └─ uploads/ (empty folder)
+├─ client/
+│ ├─ package.json
+│ └─ src/
+│ ├─ index.jsx (or index.js)
+│ ├─ App.jsx
+│ ├─ pages/Register.jsx
+│ ├─ pages/Login.jsx
+│ ├─ pages/Chats.jsx
+│ ├─ pages/ChatWindow.jsx
+│ ├─ pages/Profile.jsx
+│ ├─ services/api.js (axios instance using REACT_APP_API_URL)
+│ └─ socket.js (socket.io-client wrapper)
+├─ package.json (root with "dev" script that runs both server & client concurrently)
+└─ README.md
+
+yaml
+Copy code
+
+---
+
+## Exact MongoDB models (implement these schemas in server/models)
+
+1. **User**
+- username: { type: String, required: true, unique: true }
+- email: { type: String, required: true, unique: true }
+- password: { type: String, required: true } // hashed
+- avatar: String
+- bio: String
+- lastSeen: Date
+- timestamps: true
+
+2. **Chat**
+- isGroup: { type: Boolean, default: false }
+- name: String
+- members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+- lastMessage: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' }
+- timestamps: true
+
+3. **Message**
+- user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' } // sender
+- chatId: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat' }
+- messageContent: String
+- attachment: {
+    type: { type: String, enum: ['img','video','text','url'] },
+    url: String,
+    filename: String,
+    mimeType: String
+  }
+- readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+- timestamps: true
+
+---
+
+## API endpoints to implement (server)
+- POST `/api/auth/register` → create user, return token + user basic fields
+- POST `/api/auth/login` → return token + user
+- GET `/api/profile` (protected) → current user
+- PUT `/api/profile` (protected) → update profile fields
+- POST `/api/chats` (protected) → create chat (members, name, isGroup)
+- GET `/api/chats` (protected) → list chats for current user (include lastMessage populated)
+- POST `/api/messages` (protected) → create text message { chatId, messageContent }
+- POST `/api/messages/upload` (protected, multipart/form-data) → upload file, save message with attachment, return message
+- GET `/api/messages/:chatId` (protected) → paginated messages (page, limit query)
+- DELETE `/api/messages/:id` (protected) → delete if owner
+- Serve uploads at `/uploads/*`
+
+---
+
+## Socket events to implement
+- `setup` (client → server) with `{ userId }` → server joins user room (userId)
+- `joinChat` (client → server) with `chatId` → join chat room
+- `typing` / `stopTyping` (client → server) → server broadcasts to chat room
+- `sendMessage` (client → server) payload `{ chatId, sender, messageContent, attachment? }` → server stores message, updates chat.lastMessage and emits `messageReceived` to chat room
+- `messageReceived` (server → clients) → populated message payload
+
+---
+
+## Server.js (requirements)
+- Connect to local DB using `process.env.MONGO_URI` (provided above).
+- Create `http` server, initialize socket module (socket/index.js) with that server.
+- Use CORS with `process.env.CLIENT_ORIGIN`.
+- Serve `/uploads` statically using `path.join`.
+- Expose helpful startup logs: DB connected, Socket.IO initialized, server running, list of registered routes (optional safe code).
+
+---
+
+## Client (minimal)
+- React app that can:
+  - Register & Login forms that call backend endpoints and store token in localStorage
+  - Simple chats list page showing chats (fetch `/api/chats`)
+  - Chat window: load messages from `/api/messages/:chatId`, send messages via axios POST and via socket.io `sendMessage`
+  - Upload: pick file and POST to `/api/messages/upload` (multipart) including `chatId`
+  - Realtime: connect to socket server, emit `setup` after login, join chat room when opened, receive `messageReceived` events and update UI
+
+- Use `REACT_APP_API_URL=http://localhost:5000` in client `.env` (or instruct to set it).
+
+---
+
+## Scripts
+- Root `package.json` should provide `"dev"` that concurrently runs server and client (or instruct to run server and client separately).
+- Server `package.json` scripts:
+  - `"start": "node server.js"`
+  - `"dev": "nodemon server.js"`
+- Client `package.json` use CRA/Vite defaults (`start` runs dev server).
+
+---
+
+## README.md (must include)
+- How to install:
+  1. `cd server && npm install`
+  2. `cd ../client && npm install`
+- How to run locally:
+  - Ensure local MongoDB is running (e.g. `mongod` service).
+  - Create `.env` in `server/` using `.env.example` values (MONGO_URI already set to local).
+  - From repo root: `npm run dev` (or run server and client separately: `cd server && npm run dev` and `cd client && npm start`)
+- Example curl commands for Register, Login, Create Chat, Send Message, Upload file (multipart).
+- How to verify stored documents in local MongoDB (using MongoDB Compass or `mongosh`).
+
+---
+
+## Extra notes for generator
+- Keep code simple and well-commented.
+- Use common safety: validate required fields, return proper HTTP status codes JSON `{ success: boolean, message?, ... }`.
+- Use `bcryptjs` for hashing, `jsonwebtoken` for tokens. Token expiry optional.
+- Do not attempt to connect to Atlas — only use the provided local `MONGO_URI`.
+- Use CommonJS modules (require/module.exports) so it runs in standard Node on Replit/locally.
+
+---
+
+Generate the full code files for both `server/` and `client/` (minimal but working). After generation, print one-line run instructions at the end of output: how to install and run locally (assume user has MongoDB running on local machine).
